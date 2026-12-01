@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Кошелёк: та же иконка, что у карточки «Свободные деньги» в приложении. Холст 108dp, видимая зона — центр 72dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group android:translateX="30" android:translateY="30" android:scaleX="2" android:scaleY="2">
+        <path
+            android:pathData="M4,7h14a2,2 0,0 1,2 2v9a2,2 0,0 1,-2 2H5a1,1 0,0 1,-1 -1z"
+            android:strokeWidth="1.6"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M4,7l11,-3v3M16,13h1"
+            android:strokeWidth="1.6"
+            android:strokeColor="#E4D6F1"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>
