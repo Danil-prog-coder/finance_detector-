@@ -226,7 +226,7 @@ const HOME=['Аренда','Коммуналка','Связь и интерне�
 const SEC0=[['Проживание',20000,1],['Продукты',10000,1],['Транспорт',3000,1],['Бытовое',2000,1],['Кафе и доставка',3000],['Развлечения',2000],['Одежда',2000],['Подписки',1000],['Здоровье',1000],['Подарки',500],['Уход',500],['Другое',0]];
 const TRN='Перевод между своими';
 const DEF={
- settings:{v:2,def:{inc:60000,save:10000,jar:5000,lim:Object.fromEntries(SEC0.map(x=>[x[0],x[1]]))},months:{},startBal:0,startSav:0,secs:SEC0.map(x=>x[0]),
+ settings:{v:2,def:{inc:60000,save:10000,jar:5000,lim:Object.fromEntries(SEC0.map(x=>[x[0],x[1]]))},months:{},startBal:0,startSav:0,trPct:10,secs:SEC0.map(x=>x[0]),
   cats:{inc:['Зарплата','Премия','Подработка','Кэшбэк','Другое'],save:['Подушка безопасности','Вклад','На цель']}},
  deposit:{balance:0,rate:16,topup:10000,cap:true,log:[]},
  goals:{items:[]},
@@ -456,6 +456,7 @@ function vHome(){const p=plan(cur),f=fact(cur),pe=p.lt,left=pe-f.exp,ratio=pe>0?
  ${inbBanner()}
  <div class="accs">${accs.map(a=>`<div class="acc"><div class="ic" style="background:color-mix(in srgb,${a.c} 16%,transparent);color:${a.c}">${svgI(ICO[a.i])}</div><div class="lbl">${a.n}</div>
   <div class="row"><span class="num" data-n="${a.v}">${rub(a.v)}</span>${a.chip?`<span class="chipup">${esc(a.chip)}</span>`:''}</div><button data-q="${a.q}">${a.b}</button></div>`).join('')}</div>
+ <button class="btn w" data-xf style="margin:-2px 0 12px">⇄ Перевести между счетами</button>
  <section class="card"><div class="kpis"><div class="kpi"><div class="lbl">Доход</div><div class="num">${rub(f.inc)}</div></div><div class="kpi"><div class="lbl">Расходы</div><div class="num">${rub(f.exp)}</div></div>
   <div class="kpi"><div class="lbl">Отложено</div><div class="num">${rub(f.saved)}</div></div><div class="kpi"><div class="lbl">Свободно</div><div class="num" style="color:${f.free<0?'var(--bad)':'inherit'}">${rub(f.free)}</div></div></div></section>
  ${secCard(p,f)}
@@ -617,6 +618,8 @@ function vSet(){const st=S.settings,own=!!st.months[cur],p=draft.m||plan(cur),d=
  <section class="card"><h2>Стартовые суммы</h2><label class="f"><span>Свободные деньги на счетах на старте, ₽</span><input id="sBal" inputmode="decimal" value="${esc(st.startBal)}"></label>
   <label class="f"><span>Уже накоплено на старте (без вклада), ₽</span><input id="sSav" inputmode="decimal" value="${esc(st.startSav)}"></label>
   <label class="f"><span>Ежемесячное пополнение вклада, ₽</span><input id="sTop" inputmode="decimal" value="${esc(S.deposit.topup)}"></label><button class="btn p" id="sStart">Сохранить</button></section>
+ <section class="card"><h2>Перевод между счетами</h2><p class="lbl" style="margin-top:-6px">Кнопка «Перевести» на главной сразу предлагает этот процент от того, что лежит в источнике.</p>
+  <label class="f"><span>Процент перевода, %</span><input id="sPctV" inputmode="decimal" value="${esc(+st.trPct||10)}"></label><button class="btn p" id="sPct">Сохранить</button></section>
  <section class="card"><h2>Резервная копия</h2><p class="lbl" style="margin-top:-6px">${mode==='cloud'?'Данные хранятся в облаке и видны только вам на любом устройстве.':'Данные хранятся только в этом браузере — делайте копию.'}</p>
   <div class="btns"><button class="btn" id="bExp">Скопировать данные</button><button class="btn" id="bImp">Восстановить из копии</button></div><textarea id="bTxt" style="margin-top:10px;display:none" placeholder="Вставьте сюда скопированные данные"></textarea></section>
  ${window.MD_ACCOUNT?`<section class="card"><h2>Аккаунт</h2><p class="lbl" style="margin-top:-6px">Вход: ${esc(window.MD_ACCOUNT.email)}. Те же почта и пароль работают на телефоне и на компьютере.</p><button class="btn" id="aOut">Выйти</button></section>`:''}`}
@@ -667,7 +670,7 @@ function drawOp(){const o=ed,cs=S.settings.cats;
    :`<div class="chips">${chips(cs.save)}${plus('save')}</div>${own('save')}`)}
  const types=[['exp','Расход'],['inc','Доход'],['save','Отложить'],['wd','Снять']];if(o.t==='ref'||o.k==='ref')types.push(['ref','Возврат']);if(o.t==='tr'||o.auto)types.push(['tr','Перевод']);
  openSheet(`<div class="sh"><h2>${o._new?'Новая операция':'Операция'}</h2><button class="ib" data-close aria-label="Закрыть">×</button></div>
- ${o.src?`<div class="src">Из сообщения ${esc(o.bank||'банка')}: ${esc(o.src)}</div>`:''}
+ ${o.src?`<div class="src">Из сообщения ${esc(o.bank||'банка')}: ${esc(o.src)}</div>`:''}${o.xf?`<div class="src">Часть перевода «${esc(o.n||'')}». «Удалить» отменит перевод целиком.</div>`:''}
  <div class="seg">${types.map(([k,l])=>`<button data-tt="${k}" aria-pressed="${o.t===k}">${l}</button>`).join('')}</div>
  <input class="amt" id="oA" inputmode="decimal" placeholder="0 ₽" value="${esc(o.a)}" ${o._new?'autofocus':''}>
  <div style="margin-top:12px">${cat}</div>
@@ -679,14 +682,45 @@ function saveOp(){readOp();const a=num(ed.a);if(a<=0)return toast('Введит�
  if(!ed.c)return toast(ed.t==='exp'||ed.t==='ref'?'Выберите раздел':'Выберите категорию');if(!/^\d{4}-\d\d-\d\d$/.test(ed.d))return toast('Укажите дату');
  const keys=new Set();let old=null;if(!ed._new){const r=removeOp(ed.id);if(r){old=r.o;keys.add('ops-'+r.mk)}}
  const o={id:ed.id||nid(),t:ed.t,c:ed.c,a,d:ed.d,n:ed.n.trim(),ts:ed.ts||Date.now()};if(jj){o.j='jar';o.gid=ed.gid||''}
- if(old)for(const k of ['dep','auto','bank','m','src','h','k','pt'])if(old[k]!==undefined)o[k]=old[k];
+ if(old)for(const k of ['dep','xf','auto','bank','m','src','h','k','pt'])if(old[k]!==undefined)o[k]=old[k];
  const mk=o.d.slice(0,7);(S.ops[mk]=S.ops[mk]||[]).push(o);keys.add('ops-'+mk);
  if(old&&old.dep&&old.a!==a){const l=S.deposit.log.find(x=>x.id===old.dep);if(l){const diff=(o.t==='wd'?-a:a)-l.a;if(l.type!=='int'||S.deposit.cap)S.deposit.balance+=diff;l.a+=diff;keys.add('deposit')}}
  if(old&&old.m&&isExp(o)&&old.c!==o.c){S.auto.rules[mkey(old.m)]={c:o.c,m:old.m};keys.add('auto')}
  save(...keys);toast(ed._new?'Добавлено':old&&old.m&&isExp(o)&&old.c!==o.c?'Сохранено, «'+old.m+'» запомнен':'Сохранено');closeSheet()}
 function delOp(id){const r=removeOp(id);if(!r)return;const keys=['ops-'+r.mk];
  if(r.o.dep){const i=S.deposit.log.findIndex(x=>x.id===r.o.dep);if(i>=0){const l=S.deposit.log[i];if(l.type!=='int'||S.deposit.cap)S.deposit.balance-=l.a;S.deposit.log.splice(i,1);keys.push('deposit')}}
- save(...keys)}
+ if(r.o.xf)dropXf(r.o.xf,keys);
+ save(...new Set(keys))}
+/* перевод — несколько связанных записей с общим xf: удаляются вместе */
+function dropXf(xf,keys){for(const mk in S.ops){const a=S.ops[mk],n=a.length;S.ops[mk]=a.filter(o=>o.xf!==xf);if(S.ops[mk].length!==n)keys.push('ops-'+mk)}
+ const d=S.deposit,n=d.log.length;d.log=d.log.filter(l=>{if(l.xf!==xf)return true;d.balance-=l.a;return false});if(d.log.length!==n)keys.push('deposit')}
+
+/* ---------- перевод между счетами ---------- */
+const XF={free:'Свободные',sav:'Накопления',dep:'Вклад',jar:'Копилка'};
+const xfBal=k=>k==='free'?fact(THIS).free:k==='dep'?S.deposit.balance:totalSav();
+let xs=null;
+function xfSheet(){xs={from:'free',to:'sav',gid:'',a:null};drawXf()}
+function drawXf(){const pct=+S.settings.trPct||0,bal=xfBal(xs.from),calc=Math.max(0,Math.round(bal*pct/100)),a=xs.a!=null?xs.a:calc;
+ const tos=['sav','dep','jar','free'].filter(k=>k!==xs.from);if(!tos.includes(xs.to))xs.to=tos[0];
+ const goals=[{id:'',name:'Без цели'},...S.goals.items.filter(g=>g.kind==='save')];
+ openSheet(`<div class="sh"><h2>Перевод</h2><button class="ib" data-close aria-label="Закрыть">×</button></div>
+ <div class="lbl">Откуда</div><div class="seg">${['free','dep','sav'].map(k=>`<button data-xfrom="${k}" aria-pressed="${xs.from===k}">${XF[k]}</button>`).join('')}</div>
+ <div class="lbl" style="margin:-6px 0 14px">${xs.from==='free'?'Свободно за '+MON[+THIS.slice(5)-1].toLowerCase():xs.from==='dep'?'На вкладе':'Накоплено'}: <b class="num" style="color:var(--ink)">${rub(bal)}</b></div>
+ <div class="lbl">Куда</div><div class="seg">${tos.map(k=>`<button data-xto="${k}" aria-pressed="${xs.to===k}">${XF[k]}</button>`).join('')}</div>
+ ${xs.to==='jar'?`<div class="lbl">Под какую цель</div><div class="chips">${goals.map(g=>`<button class="chip" data-xgid="${esc(g.id)}" aria-pressed="${xs.gid===g.id}">${esc(g.name)}</button>`).join('')}</div>`:''}
+ <input class="amt" id="xA" inputmode="decimal" value="${esc(a)}">
+ <div class="lbl" style="text-align:center;margin:-2px 0 14px">${pct}% от ${rub(Math.max(0,bal))} = ${rub(calc)}. Сумму можно поправить. Процент меняется в Настройках.</div>
+ <button class="btn p w" id="xGo">Перевести ${esc(XF[xs.from].toLowerCase())} → ${esc(XF[xs.to].toLowerCase())}</button>`)}
+function doXf(from,to,a,gid){const xf=nid(),n=XF[from]+' → '+XF[to],ks=new Set(['ops-'+THIS]),L=(S.ops[THIS]=S.ops[THIS]||[]);
+ const op=(t,j,c,x)=>L.push(Object.assign({id:nid(),t,c,a,d:TODAY,n,ts:Date.now(),xf},j?{j}:{},x||{}));
+ const dep=type=>{const l={id:nid(),d:TODAY,type,a:type==='wd'?-a:a,xf};S.deposit.log.push(l);S.deposit.balance+=l.a;ks.add('deposit');return l.id};
+ if(from==='dep'){const id=dep('wd');if(to!=='sav')op('wd','sav','Вклад',{dep:id})}          // деньги уходят из вклада
+ else if(from==='sav'&&to!=='dep')op('wd','sav','Перевод');                                    // из накоплений
+ if(to==='dep'){const id=dep('top');if(from!=='sav')op('save','sav','Вклад',{dep:id})}         // на вклад
+ else if(to==='sav'&&from!=='dep')op('save','sav','Перевод');                                  // в накопления
+ else if(to==='jar')op('save','jar','Копилка на цели',{gid});                                   // в копилку
+ if((from==='dep'&&to==='sav')||(from==='sav'&&to==='dep'))op('tr',null,TRN);                   // вклад ⇄ накопления: только запись
+ save(...ks);render()}
 
 function goalSheet(g){const n=!g;g=g?clone(g):{name:'',kind:'save',target:'',from:cur+'-01',to:cur+'-'+p2(dim(cur)),scope:'all'};
  const opts=[['all','Все расходы'],...S.settings.secs.map(c=>['c:'+c,c])];
@@ -706,7 +740,7 @@ function depMove(type,a,note){const d=S.deposit;const l={id:nid(),d:TODAY,type,a
  save(...keys);render()}
 function undoDep(id){const d=S.deposit,i=d.log.findIndex(x=>x.id===id);if(i<0)return;const l=d.log[i];
  if(l.type!=='int'||d.cap)d.balance-=l.a;d.log.splice(i,1);const keys=['deposit'];
- for(const mk in S.ops){const j=S.ops[mk].findIndex(o=>o.dep===id);if(j>=0){S.ops[mk].splice(j,1);keys.push('ops-'+mk)}}save(...keys);render();toast('Отменено')}
+ for(const mk in S.ops){const j=S.ops[mk].findIndex(o=>o.dep===id);if(j>=0){S.ops[mk].splice(j,1);keys.push('ops-'+mk)}}if(l.xf)dropXf(l.xf,keys);save(...new Set(keys));render();toast('Отменено')}
 
 /* ---------- events ---------- */
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)go(b.dataset.t)});
@@ -725,6 +759,11 @@ sin.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return
  if(t.dataset.tt){readOp();ed.t=t.dataset.tt;ed.c='';return drawOp()}
  if(t.dataset.jj){readOp();ed.j=t.dataset.jj;ed.c='';return drawOp()}
  if(t.dataset.gid!==undefined){readOp();ed.gid=t.dataset.gid;return drawOp()}
+ if(t.dataset.xfrom){xs.from=t.dataset.xfrom;xs.a=null;return drawXf()}
+ if(t.dataset.xto){xs.to=t.dataset.xto;return drawXf()}
+ if(t.dataset.xgid!==undefined){xs.gid=t.dataset.xgid;return drawXf()}
+ if(t.id==='xGo'){const a=Math.round(num($('#xA').value)*100)/100,bal=xfBal(xs.from);if(a<=0)return toast('Введите сумму');
+  if(a>bal+0.5)return toast('Там столько нет: '+rub(Math.max(0,bal)));const {from,to,gid}=xs;closeSheet();doXf(from,to,a,gid);return toast('Переведено '+rub(a)+': '+XF[from].toLowerCase()+' → '+XF[to].toLowerCase())}
  if(t.dataset.ch!==undefined){readOp();ed.c=t.dataset.ch;return drawOp()}
  if(t.dataset.newcat){readOp();ed.newCat=t.dataset.newcat;drawOp();const i=$('#oCat');if(i)i.focus();return}
  if(t.id==='oCatAdd'){const n=$('#oCat').value.trim();if(!n)return toast('Введите название');readOp();const L=S.settings.cats[ed.newCat];
@@ -743,6 +782,7 @@ sin.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return
  if(t.dataset.dk){sin.dataset.dk=t.dataset.dk;sin.querySelectorAll('[data-dk]').forEach(b=>b.setAttribute('aria-pressed',b===t))}
 });
 sin.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='oA'){e.preventDefault();saveOp()}});
+sin.addEventListener('input',e=>{if(e.target.id==='xA'&&xs)xs.a=e.target.value});
 
 $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-goal]');if(!t)return;
  if(t.dataset.op){const o=allOps().find(x=>x.id===t.dataset.op);if(o){ed=clone(o);ed._new=false;drawOp()}return}
@@ -757,6 +797,8 @@ $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-g
  if(t.dataset.goal){const g=S.goals.items.find(x=>x.id===t.dataset.goal);if(g)goalSheet(g);return}
  if(t.id==='addGoal')return goalSheet(null);
  if(t.dataset.go)return go(t.dataset.go);
+ if(t.hasAttribute('data-xf'))return xfSheet();
+ if(t.id==='sPct'){const v=num($('#sPctV').value);if(v<=0||v>100)return toast('Процент — от 1 до 100');S.settings.trPct=v;save('settings');t.blur();render();return toast('Процент перевода: '+v+'%')}
  if(t.dataset.q){const q=t.dataset.q;if(q==='dep')return go('dep');return opSheet(null,q==='inc'?{t:'inc'}:q==='jar'?{t:'save',j:'jar'}:{t:'save',j:'sav'})}
  if(t.dataset.jar)return opSheet(null,{t:t.dataset.jar,j:'jar',d:TODAY});
  if(t.dataset.jarg)return opSheet(null,{t:'save',j:'jar',gid:t.dataset.jarg,d:TODAY});
