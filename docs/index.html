@@ -446,7 +446,7 @@ function secCard(p,f){const st=S.settings,names=[...st.secs,...Object.keys(f.sec
 function vHome(){const p=plan(cur),f=fact(cur),pe=p.lt,left=pe-f.exp,ratio=pe>0?f.exp/pe:0,tp=p.lt+p.save+p.jar;
  let perDay='';if(cur===THIS&&left>0){const dl=dim(cur)-now.getDate()+1;perDay=`≈ ${rub(left/dl)} в день · дней осталось: ${dl}`}
  const gl=S.goals.items.slice(0,3);
- const accs=[{n:'Свободные деньги',v:totalFree(),c:'#2f9e63',i:'wallet',b:'+ Доход',q:'inc'},{n:'Накопления',v:totalSav(),c:'#5b8def',i:'pig',b:'Отложить',q:'save'},
+ const accs=[{n:'Свободно за '+MON[+cur.slice(5)-1].toLowerCase(),v:f.free,c:'#2f9e63',i:'wallet',b:'+ Доход',q:'inc'},{n:'Накопления',v:totalSav(),c:'#5b8def',i:'pig',b:'Отложить',q:'save'},
   {n:'Копилка на цели',v:jarBal(),c:'#eda54b',i:'star',b:'Положить',q:'jar'},{n:'Вклад',v:S.deposit.balance,c:'#8a5cc7',i:'bank',b:'Открыть',q:'dep',chip:'+'+String(S.deposit.rate).replace('.',',')+'%'}];
  const parts=[{n:'Расходы',c:GC.exp,v:f.exp,p:p.lt},{n:'Накопления',c:GC.save,v:f.save,p:p.save,s:1},{n:'Копилка',c:GC.jar,v:f.jar,p:p.jar,s:1}];
  const recent=opsOf(cur).slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0)).slice(0,5);
@@ -592,28 +592,31 @@ function afterDep(){const d=S.deposit;let b=d.balance;const pr=[b];for(let i=0;i
  chart($('#fDep'),13,[{name:'С процентами',vals:pr,color:'#5b8def',area:true},{name:'Без процентов',vals:nt,color:'#a99bbd',dash:true}],i=>{const m=addM(THIS,i);return MONS[+m.slice(5)-1]})}
 
 let secOrig=null;
-function vSet(){const st=S.settings,own=!!st.months[cur],p=plan(cur),d=st.def;if(!secOrig)secOrig=st.secs.slice();
+let secEdit=null;const draft={m:null,d:null};
+function vSet(){const st=S.settings,own=!!st.months[cur],p=draft.m||plan(cur),d=draft.d||st.def;if(!secOrig)secOrig=st.secs.slice();
  const limSum=o=>st.secs.reduce((s,c)=>s+(+((o.lim||{})[c])||0),0);
  const fields=(pre,o)=>`<div class="grid2"><label class="f"><span>Доход (ожидаемый)</span><input data-${pre}="inc" inputmode="decimal" value="${esc(o.inc)}"></label><label class="f"><span>Накопления</span><input data-${pre}="save" inputmode="decimal" value="${esc(o.save)}"></label>
   <label class="f"><span>Копилка на цели</span><input data-${pre}="jar" inputmode="decimal" value="${esc(o.jar||0)}"></label></div>
   <div class="head" style="margin:6px 0 8px"><h3 style="margin:0">Лимиты по разделам</h3><span class="lbl num">всего ${rub(limSum(o))}</span></div>
-  ${st.secs.map((c,i)=>`<label class="lim"><span>${esc(c)}</span><input data-${pre}l="${i}" inputmode="decimal" value="${esc(+((o.lim||{})[c])||0)}"></label>`).join('')}`;
+  ${secEdit===pre?`<p class="lbl" style="margin:-4px 0 10px">Разделы общие для всех месяцев. Стрелки меняют порядок, × убирает раздел, название можно исправить прямо в поле.</p>
+   ${st.secs.map((c,i)=>`<div class="catrow"><input data-cat="secs" data-i="${i}" value="${esc(c)}"><button class="ib" data-mv="-1" data-i="${i}" aria-label="Выше"${i?'':' disabled'}>↑</button><button class="ib" data-mv="1" data-i="${i}" aria-label="Ниже"${i<st.secs.length-1?'':' disabled'}>↓</button><button class="ib" data-delcat="secs" data-i="${i}" aria-label="Убрать">×</button></div>`).join('')}
+   <div class="btns" style="margin-top:8px"><button class="btn" data-addcat="secs">+ Раздел</button><button class="btn p" id="secDone">Готово</button></div>`
+  :st.secs.map((c,i)=>`<label class="lim"><span>${esc(c)}</span><input data-${pre}l="${i}" inputmode="decimal" value="${esc(+((o.lim||{})[c])||0)}"></label>`).join('')+
+   (secEdit?'':`<button class="btn" data-secedit="${pre}" style="margin-top:6px">Разделы: добавить, убрать, порядок</button>`)}`;
  const un=o=>(+o.inc||0)-limSum(o)-(+o.save||0)-(+o.jar||0);
  const catEd=g=>`<div id="cat-${g}">${listOf(g).map((c,i)=>`<div class="catrow"><input data-cat="${g}" data-i="${i}" value="${esc(c)}"><button class="ib" data-delcat="${g}" data-i="${i}" aria-label="Удалить">×</button></div>`).join('')}<button class="btn" data-addcat="${g}" style="margin-top:4px">+ ${g==='secs'?'Раздел':'Категория'}</button></div>`;
  const rules=Object.entries(S.auto.rules);
  return `<section class="card"><h2>План на ${esc(mName(cur))}</h2><p class="lbl" style="margin-top:-6px">${own?'У этого месяца свой план.':'Сейчас действует стандартный план. Измените цифры — и у месяца появится свой.'}</p>
   ${fields('m',p)}<div class="lbl" style="margin:10px 0">Не распределено: <b style="color:${un(p)<0?'var(--bad)':'var(--ink)'}">${rub(un(p))}</b></div>
-  <div class="btns"><button class="btn p" id="sMonth">Сохранить для месяца</button><button class="btn" id="sReset">Вернуть стандартный</button></div></section>
+  ${secEdit?'':'<div class="btns"><button class="btn p" id="sMonth">Сохранить для месяца</button><button class="btn" id="sReset">Вернуть стандартный</button></div>'}</section>
  <section class="card"><h2>Стандартный план</h2><p class="lbl" style="margin-top:-6px">Действует для всех месяцев, у которых нет своего плана.</p>${fields('d',d)}
-  <div class="lbl" style="margin:10px 0">Не распределено: <b>${rub(un(d))}</b></div><button class="btn p" id="sDef">Сохранить</button></section>
+  <div class="lbl" style="margin:10px 0">Не распределено: <b>${rub(un(d))}</b></div>${secEdit?'':'<button class="btn p" id="sDef">Сохранить</button>'}</section>
  <section class="card"><h2>Сообщения банков</h2><p class="lbl" style="margin-top:-6px">Сбер, Яндекс Банк и МТС Банк. Понятные траты добавляются сами, непонятные попадают в «Неразобранное». Переводы между своими счетами не считаются тратой.</p>
   ${phoneCard()}<div class="btns"><button class="btn p" id="pOpen">Вставить сообщения</button><button class="btn" data-inbox>Неразобранное: ${S.auto.inbox.length}</button></div>
   ${rules.length?`<h3 style="margin-top:16px">Запомненные магазины и люди</h3><div class="hist">${rules.map(([k,r])=>`<div><span>${esc(r.m||k)}${k.startsWith('in:')?' (поступления)':k.startsWith('out:')?' (переводы)':''} → ${esc(r.c)}</span><button class="ib" data-delrule="${esc(k)}" aria-label="Забыть">×</button></div>`).join('')}</div>`:''}</section>
  <section class="card"><h2>Стартовые суммы</h2><label class="f"><span>Свободные деньги на счетах на старте, ₽</span><input id="sBal" inputmode="decimal" value="${esc(st.startBal)}"></label>
   <label class="f"><span>Уже накоплено на старте (без вклада), ₽</span><input id="sSav" inputmode="decimal" value="${esc(st.startSav)}"></label>
   <label class="f"><span>Ежемесячное пополнение вклада, ₽</span><input id="sTop" inputmode="decimal" value="${esc(S.deposit.topup)}"></label><button class="btn p" id="sStart">Сохранить</button></section>
- <section class="card"><h2>Разделы и категории</h2><h3>Разделы расходов</h3><p class="lbl" style="margin-top:0">Лимит каждого раздела задаётся в плане выше.</p>${catEd('secs')}<h3 style="margin-top:16px">Доходы</h3>${catEd('inc')}<h3 style="margin-top:16px">Накопления</h3>${catEd('save')}
-  <button class="btn p" id="sCats" style="margin-top:16px">Сохранить</button></section>
  <section class="card"><h2>Резервная копия</h2><p class="lbl" style="margin-top:-6px">${mode==='cloud'?'Данные хранятся в облаке и видны только вам на любом устройстве.':'Данные хранятся только в этом браузере — делайте копию.'}</p>
   <div class="btns"><button class="btn" id="bExp">Скопировать данные</button><button class="btn" id="bImp">Восстановить из копии</button></div><textarea id="bTxt" style="margin-top:10px;display:none" placeholder="Вставьте сюда скопированные данные"></textarea></section>
  ${window.MD_ACCOUNT?`<section class="card"><h2>Аккаунт</h2><p class="lbl" style="margin-top:-6px">Вход: ${esc(window.MD_ACCOUNT.email)}. Те же почта и пароль работают на телефоне и на компьютере.</p><button class="btn" id="aOut">Выйти</button></section>`:''}`}
@@ -640,7 +643,7 @@ function render(){$('#mName').textContent=mName(cur);
  v.innerHTML=banner+({home:vHome,ops:vOps,goals:vGoals,dep:vDep,set:vSet}[tab])();
  if(an){[...v.children].forEach((c,i)=>c.style.animationDelay=Math.min(i,8)*60+'ms');v.querySelectorAll('.acc').forEach((c,i)=>c.style.animationDelay=150+i*70+'ms');countUp(v);clearTimeout(v._t);v._t=setTimeout(()=>v.classList.remove('anim'),2200)}
  if(tab==='home')afterHome();if(tab==='dep')afterDep();drawSav()}
-function go(t){animNext=true;tab=t;secOrig=null;try{history.replaceState(null,'','#'+t)}catch(e){}window.scrollTo(0,0);render()}
+function go(t){animNext=true;tab=t;secOrig=null;secEdit=null;draft.m=draft.d=null;try{history.replaceState(null,'','#'+t)}catch(e){}window.scrollTo(0,0);render()}
 function toast(t){const e=$('#toast');e.textContent=t;e.style.opacity='1';e.style.transform='translate(-50%,0)';clearTimeout(e._t);e._t=setTimeout(()=>{e.style.opacity='0';e.style.transform='translate(-50%,12px)'},2200)}
 
 /* ---------- sheets ---------- */
@@ -654,12 +657,14 @@ let ed=null;
 function opSheet(o,pre){const isNew=!o;ed=o?clone(o):Object.assign({t:'exp',c:'',a:'',d:cur===THIS?TODAY:cur+'-01',n:'',j:'sav',gid:''},pre||{});ed._new=isNew;if(!ed.j)ed.j='sav';drawOp()}
 function drawOp(){const o=ed,cs=S.settings.cats;
  const chips=list=>list.map(c=>`<button class="chip" data-ch="${esc(c)}" aria-pressed="${o.c===c}">${esc(c)}</button>`).join('');
+ const own=g=>o.newCat===g?`<div class="catrow" style="margin-top:-4px"><input id="oCat" placeholder="Название новой категории"><button class="ib" id="oCatAdd" aria-label="Добавить">✓</button></div>`:'';
+ const plus=g=>o.newCat===g?'':`<button class="chip" data-newcat="${g}">+ Своя</button>`;
  let cat='';if(o.t==='exp'||o.t==='ref')cat=`<div class="lbl">Раздел</div><div class="chips">${chips(S.settings.secs)}</div>`;
- else if(o.t==='inc')cat=`<div class="chips">${chips(cs.inc)}</div>`;
+ else if(o.t==='inc')cat=`<div class="chips">${chips(cs.inc)}${plus('inc')}</div>${own('inc')}`;
  else if(o.t==='tr')cat='<p class="lbl">Перевод между своими счетами: не трата и не доход.</p>';
  else{const jar=o.j==='jar';cat=`<div class="seg"><button data-jj="sav" aria-pressed="${!jar}">Накопления</button><button data-jj="jar" aria-pressed="${jar}">Копилка на цели</button></div>`+
   (jar?`<div class="lbl">${o.t==='wd'?'Из какой цели':'Под какую цель'}</div><div class="chips">${[{id:'',name:'Без цели'},...S.goals.items.filter(g=>g.kind==='save')].map(g=>`<button class="chip" data-gid="${esc(g.id)}" aria-pressed="${(o.gid||'')===g.id}">${esc(g.name)}</button>`).join('')}</div>`
-   :`<div class="chips">${chips(cs.save)}</div>`)}
+   :`<div class="chips">${chips(cs.save)}${plus('save')}</div>${own('save')}`)}
  const types=[['exp','Расход'],['inc','Доход'],['save','Отложить'],['wd','Снять']];if(o.t==='ref'||o.k==='ref')types.push(['ref','Возврат']);if(o.t==='tr'||o.auto)types.push(['tr','Перевод']);
  openSheet(`<div class="sh"><h2>${o._new?'Новая операция':'Операция'}</h2><button class="ib" data-close aria-label="Закрыть">×</button></div>
  ${o.src?`<div class="src">Из сообщения ${esc(o.bank||'банка')}: ${esc(o.src)}</div>`:''}
@@ -705,7 +710,7 @@ function undoDep(id){const d=S.deposit,i=d.log.findIndex(x=>x.id===id);if(i<0)re
 
 /* ---------- events ---------- */
 $('#tabs').addEventListener('click',e=>{const b=e.target.closest('button[data-t]');if(b)go(b.dataset.t)});
-$('#mPrev').onclick=()=>{cur=addM(cur,-1);animNext=true;render()};$('#mNext').onclick=()=>{cur=addM(cur,1);animNext=true;render()};
+$('#mPrev').onclick=()=>{cur=addM(cur,-1);draft.m=null;animNext=true;render()};$('#mNext').onclick=()=>{cur=addM(cur,1);draft.m=null;animNext=true;render()};
 $('#fab').onclick=()=>opSheet(null);
 sin.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;
  if(t.hasAttribute('data-close'))return closeSheet();
@@ -721,6 +726,9 @@ sin.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return
  if(t.dataset.jj){readOp();ed.j=t.dataset.jj;ed.c='';return drawOp()}
  if(t.dataset.gid!==undefined){readOp();ed.gid=t.dataset.gid;return drawOp()}
  if(t.dataset.ch!==undefined){readOp();ed.c=t.dataset.ch;return drawOp()}
+ if(t.dataset.newcat){readOp();ed.newCat=t.dataset.newcat;drawOp();const i=$('#oCat');if(i)i.focus();return}
+ if(t.id==='oCatAdd'){const n=$('#oCat').value.trim();if(!n)return toast('Введите название');readOp();const L=S.settings.cats[ed.newCat];
+  if(L&&!L.includes(n)){L.push(n);save('settings')}ed.c=n;ed.newCat=null;return drawOp()}
  if(t.id==='oSave')return saveOp();
  if(t.id==='oDel'){if(t.dataset.sure){delOp(ed.id);toast('Удалено');return closeSheet()}t.dataset.sure=1;t.textContent='Точно удалить?';return}
  if(t.dataset.gk){sin.dataset.gk=t.dataset.gk;sin.querySelectorAll('[data-gk]').forEach(b=>b.setAttribute('aria-pressed',b===t));$('#gSw').style.display=t.dataset.gk==='limit'?'block':'none';return}
@@ -760,12 +768,18 @@ $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-g
  if(t.dataset.undo){if(t.dataset.sure)return undoDep(t.dataset.undo);t.dataset.sure=1;t.textContent='Отменить?';return}
  if(t.id==='dSave'){const d=S.deposit,nb=num($('#dBal').value);if(Math.abs(nb-d.balance)>=0.01){d.log.push({id:nid(),d:TODAY,type:'adj',a:nb-d.balance});d.balance=nb}
   d.rate=num($('#dRate').value);d.topup=num($('#dTopup').value);d.cap=$('#dCap').checked;save('deposit');document.activeElement.blur();render();return toast('Сохранено')}
- if(t.id==='sMonth'){S.settings.months[cur]=readPlan('m');save('settings');t.blur();render();return toast('План месяца сохранён')}
- if(t.id==='sReset'){if(S.settings.months[cur]){delete S.settings.months[cur];save('settings')}t.blur();render();return toast('Стандартный план на '+mName(cur).toLowerCase())}
- if(t.id==='sDef'){S.settings.def=readPlan('d');save('settings');t.blur();render();return toast('Сохранено')}
+ if(t.dataset.secedit){for(const k of ['m','d'])if(document.querySelector(`[data-${k}="inc"]`))draft[k]=readPlan(k);secOrig=S.settings.secs.slice();secEdit=t.dataset.secedit;document.activeElement.blur();render();return}
+ if(t.dataset.mv){readCats();const s=S.settings.secs,i=+t.dataset.i,j=i+(+t.dataset.mv);if(j<0||j>=s.length)return;[s[i],s[j]]=[s[j],s[i]];[secOrig[i],secOrig[j]]=[secOrig[j],secOrig[i]];document.activeElement.blur();render();return}
+ if(t.id==='secDone'){readCats();const st=S.settings,map={};st.secs.forEach((c,i)=>{const o=(secOrig||[])[i],n=c.trim();if(o&&n&&o!==n)map[o]=n});
+  st.secs=[...new Set(st.secs.map(s=>s.trim()).filter(Boolean))];
+  for(const k of ['m','d'])if(draft[k]&&draft[k].lim)for(const o in map)if(o in draft[k].lim){draft[k].lim[map[o]]=draft[k].lim[o];delete draft[k].lim[o]}
+  const ks=Object.keys(map).length?renameSecs(map):['settings'];secOrig=null;secEdit=null;save(...ks);document.activeElement.blur();render();return toast('Разделы сохранены')}
+ if(t.id==='sMonth'){draft.m=null;S.settings.months[cur]=readPlan('m');save('settings');t.blur();render();return toast('План месяца сохранён')}
+ if(t.id==='sReset'){draft.m=null;if(S.settings.months[cur]){delete S.settings.months[cur];save('settings')}t.blur();render();return toast('Стандартный план на '+mName(cur).toLowerCase())}
+ if(t.id==='sDef'){draft.d=null;S.settings.def=readPlan('d');save('settings');t.blur();render();return toast('Сохранено')}
  if(t.id==='sStart'){S.settings.startBal=num($('#sBal').value);S.settings.startSav=num($('#sSav').value);const tp=num($('#sTop').value);const dch=tp!==S.deposit.topup;S.deposit.topup=tp;save('settings',...(dch?['deposit']:[]));t.blur();render();return toast('Сохранено')}
  if(t.dataset.addcat){readCats();const g=t.dataset.addcat;listOf(g).push('');if(g==='secs')secOrig.push('');render();const ins=document.querySelectorAll(`[data-cat="${g}"]`);ins[ins.length-1].focus();return}
- if(t.dataset.delcat){readCats();const g=t.dataset.delcat;listOf(g).splice(+t.dataset.i,1);if(g==='secs')secOrig.splice(+t.dataset.i,1);render();return}
+ if(t.dataset.delcat){readCats();const g=t.dataset.delcat;listOf(g).splice(+t.dataset.i,1);if(g==='secs')secOrig.splice(+t.dataset.i,1);document.activeElement.blur();render();return}
  if(t.id==='sCats'){readCats();const st=S.settings,map={};st.secs.forEach((c,i)=>{const o=(secOrig||[])[i],n=c.trim();if(o&&n&&o!==n)map[o]=n});
   st.secs=[...new Set(st.secs.map(s=>s.trim()).filter(Boolean))];for(const g of ['inc','save'])st.cats[g]=[...new Set(st.cats[g].map(s=>s.trim()).filter(Boolean))];
   const ks=Object.keys(map).length?renameSecs(map):['settings'];secOrig=null;save(...ks);t.blur();render();return toast('Сохранено')}
