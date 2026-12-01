@@ -600,7 +600,7 @@ function vSet(){const st=S.settings,own=!!st.months[cur],p=plan(cur),d=st.def;if
  const rules=Object.entries(S.auto.rules);
  return `<section class="card"><h2>План на ${esc(mName(cur))}</h2><p class="lbl" style="margin-top:-6px">${own?'У этого месяца свой план.':'Сейчас действует стандартный план. Измените цифры — и у месяца появится свой.'}</p>
   ${fields('m',p)}<div class="lbl" style="margin:10px 0">Не распределено: <b style="color:${un(p)<0?'var(--bad)':'var(--ink)'}">${rub(un(p))}</b></div>
-  <div class="btns"><button class="btn p" id="sMonth">Сохранить для месяца</button>${own?'<button class="btn" id="sReset">Вернуть стандартный</button>':''}</div></section>
+  <div class="btns"><button class="btn p" id="sMonth">Сохранить для месяца</button><button class="btn" id="sReset">Вернуть стандартный</button></div></section>
  <section class="card"><h2>Стандартный план</h2><p class="lbl" style="margin-top:-6px">Действует для всех месяцев, у которых нет своего плана.</p>${fields('d',d)}
   <div class="lbl" style="margin:10px 0">Не распределено: <b>${rub(un(d))}</b></div><button class="btn p" id="sDef">Сохранить</button></section>
  <section class="card"><h2>Сообщения банков</h2><p class="lbl" style="margin-top:-6px">Сбер, Яндекс Банк и МТС Банк. Понятные траты добавляются сами, непонятные попадают в «Неразобранное». Переводы между своими счетами не считаются тратой.</p>
@@ -758,7 +758,7 @@ $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-g
  if(t.id==='dSave'){const d=S.deposit,nb=num($('#dBal').value);if(Math.abs(nb-d.balance)>=0.01){d.log.push({id:nid(),d:TODAY,type:'adj',a:nb-d.balance});d.balance=nb}
   d.rate=num($('#dRate').value);d.topup=num($('#dTopup').value);d.cap=$('#dCap').checked;save('deposit');document.activeElement.blur();render();return toast('Сохранено')}
  if(t.id==='sMonth'){S.settings.months[cur]=readPlan('m');save('settings');t.blur();render();return toast('План месяца сохранён')}
- if(t.id==='sReset'){delete S.settings.months[cur];save('settings');render();return toast('Стандартный план')}
+ if(t.id==='sReset'){if(S.settings.months[cur]){delete S.settings.months[cur];save('settings')}t.blur();render();return toast('Стандартный план на '+mName(cur).toLowerCase())}
  if(t.id==='sDef'){S.settings.def=readPlan('d');save('settings');t.blur();render();return toast('Сохранено')}
  if(t.id==='sStart'){S.settings.startBal=num($('#sBal').value);S.settings.startSav=num($('#sSav').value);const tp=num($('#sTop').value);const dch=tp!==S.deposit.topup;S.deposit.topup=tp;save('settings',...(dch?['deposit']:[]));t.blur();render();return toast('Сохранено')}
  if(t.dataset.addcat){readCats();const g=t.dataset.addcat;listOf(g).push('');if(g==='secs')secOrig.push('');render();const ins=document.querySelectorAll(`[data-cat="${g}"]`);ins[ins.length-1].focus();return}
