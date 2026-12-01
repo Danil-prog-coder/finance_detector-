@@ -604,7 +604,7 @@ function vSet(){const st=S.settings,own=!!st.months[cur],p=plan(cur),d=st.def;if
  <section class="card"><h2>Стандартный план</h2><p class="lbl" style="margin-top:-6px">Действует для всех месяцев, у которых нет своего плана.</p>${fields('d',d)}
   <div class="lbl" style="margin:10px 0">Не распределено: <b>${rub(un(d))}</b></div><button class="btn p" id="sDef">Сохранить</button></section>
  <section class="card"><h2>Сообщения банков</h2><p class="lbl" style="margin-top:-6px">Сбер, Яндекс Банк и МТС Банк. Понятные траты добавляются сами, непонятные попадают в «Неразобранное». Переводы между своими счетами не считаются тратой.</p>
-  <div class="btns"><button class="btn p" id="pOpen">Вставить сообщения</button><button class="btn" data-inbox>Неразобранное: ${S.auto.inbox.length}</button></div>
+  ${phoneCard()}<div class="btns"><button class="btn p" id="pOpen">Вставить сообщения</button><button class="btn" data-inbox>Неразобранное: ${S.auto.inbox.length}</button></div>
   ${rules.length?`<h3 style="margin-top:16px">Запомненные магазины и люди</h3><div class="hist">${rules.map(([k,r])=>`<div><span>${esc(r.m||k)}${k.startsWith('in:')?' (поступления)':k.startsWith('out:')?' (переводы)':''} → ${esc(r.c)}</span><button class="ib" data-delrule="${esc(k)}" aria-label="Забыть">×</button></div>`).join('')}</div>`:''}</section>
  <section class="card"><h2>Стартовые суммы</h2><label class="f"><span>Свободные деньги на счетах на старте, ₽</span><input id="sBal" inputmode="decimal" value="${esc(st.startBal)}"></label>
   <label class="f"><span>Уже накоплено на старте (без вклада), ₽</span><input id="sSav" inputmode="decimal" value="${esc(st.startSav)}"></label>
@@ -612,7 +612,11 @@ function vSet(){const st=S.settings,own=!!st.months[cur],p=plan(cur),d=st.def;if
  <section class="card"><h2>Разделы и категории</h2><h3>Разделы расходов</h3><p class="lbl" style="margin-top:0">Лимит каждого раздела задаётся в плане выше.</p>${catEd('secs')}<h3 style="margin-top:16px">Доходы</h3>${catEd('inc')}<h3 style="margin-top:16px">Накопления</h3>${catEd('save')}
   <button class="btn p" id="sCats" style="margin-top:16px">Сохранить</button></section>
  <section class="card"><h2>Резервная копия</h2><p class="lbl" style="margin-top:-6px">${mode==='cloud'?'Данные хранятся в облаке и видны только вам на любом устройстве.':'Данные хранятся только в этом браузере — делайте копию.'}</p>
-  <div class="btns"><button class="btn" id="bExp">Скопировать данные</button><button class="btn" id="bImp">Восстановить из копии</button></div><textarea id="bTxt" style="margin-top:10px;display:none" placeholder="Вставьте сюда скопированные данные"></textarea></section>`}
+  <div class="btns"><button class="btn" id="bExp">Скопировать данные</button><button class="btn" id="bImp">Восстановить из копии</button></div><textarea id="bTxt" style="margin-top:10px;display:none" placeholder="Вставьте сюда скопированные данные"></textarea></section>
+ ${window.MD_ACCOUNT?`<section class="card"><h2>Аккаунт</h2><p class="lbl" style="margin-top:-6px">Вход: ${esc(window.MD_ACCOUNT.email)}. Те же почта и пароль работают на телефоне и на компьютере.</p><button class="btn" id="aOut">Выйти</button></section>`:''}`}
+function phoneCard(){if(!AB)return'';let st={};try{st=JSON.parse(AB.status())||{}}catch(e){}
+ const row=(ok,name,id,btn)=>`<div class="hist"><div><span>${name}</span>${ok?'<span class="pos">включено ✓</span>':`<button class="btn" id="${id}" style="min-height:36px;padding:4px 14px">${btn}</button>`}</div></div>`;
+ return `<div style="margin:-4px 0 12px">${row(st.sms,'Чтение СМС банков','aSms','Разрешить')}${row(st.notif,'Уведомления банковских приложений','aNotif','Включить')}</div>`}
 function renameSecs(map){const ks=new Set(['settings']),st=S.settings;
  for(const mk in S.ops)S.ops[mk].forEach(o=>{if(isExp(o)&&map[o.c]){o.c=map[o.c];ks.add('ops-'+mk)}});
  for(const p of [st.def,...Object.values(st.months)])if(p&&p.lim)for(const k in map)if(k in p.lim){p.lim[map[k]]=p.lim[k];delete p.lim[k]}
@@ -734,6 +738,9 @@ $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-g
  if(t.dataset.filt){filt=t.dataset.filt;return render()}
  if(t.hasAttribute('data-inbox'))return openInbox();
  if(t.id==='pOpen')return pasteSheet();
+ if(t.id==='aSms'&&AB){AB.requestSms();return}
+ if(t.id==='aNotif'&&AB){AB.openNotifAccess();return}
+ if(t.id==='aOut'&&window.MD_ACCOUNT){if(t.dataset.sure)return window.MD_ACCOUNT.signOut();t.dataset.sure=1;t.textContent='Точно выйти?';return}
  if(t.dataset.delrule){delete S.auto.rules[t.dataset.delrule];save('auto');return render()}
  if(t.dataset.pick){const c=t.closest('.card');c.querySelectorAll('.mrow').forEach(r=>r.style.background='');t.style.background='var(--card2)';c._pick&&c._pick(+t.dataset.pick);return}
  if(t.dataset.goal){const g=S.goals.items.find(x=>x.id===t.dataset.goal);if(g)goalSheet(g);return}
@@ -777,10 +784,21 @@ function parseLines(s){const out=[];for(let l of s.split(/~~~|\r?\n|\u2028/)){l=
   if(!m){if(out.length&&out[out.length-1].h)out[out.length-1].text+=' '+l;else out.push({text:l});continue}
   let ts=+m[1]||0;if(ts&&ts<1e12)ts*=1000;out.push({ts,sender:m[2],text:m[3],h:1})}return out}
 try{const h=location.hash.slice(1);if(/^in-[0-9a-f]+$/i.test(h))pendingIn=decodeIn(h.slice(3));else if(h.startsWith('in-'))pendingIn=parseLines(safeDec(h.slice(3)))}catch(e){}
-function runPending(){ready=true;if(!pendingIn)return;const r=intake(pendingIn);pendingIn=null;try{history.replaceState(null,'','#'+tab)}catch(e){}render();toast(summary(r))}
+/* Android-приложение: сообщения банков приходят через мост MDAndroid */
+const AB=window.MDAndroid||null;
+function pullAndroid(){if(!AB)return[];try{const s=AB.pending();return s?parseLines(s):[]}catch(e){return[]}}
+let quietIn=false;
+if(AB){const l=pullAndroid();if(l.length){pendingIn=(pendingIn||[]).concat(l);quietIn=!location.hash.startsWith('#in-')}}
+function runPending(){ready=true;if(!pendingIn)return;const r=intake(pendingIn);pendingIn=null;try{history.replaceState(null,'','#'+tab)}catch(e){}if(AB)try{AB.ack()}catch(e){}
+ render();if(!quietIn||r.add||r.inbox||r.tr||r.link)toast(summary(r));quietIn=false}
+window.mdPull=()=>{if(!ready||!AB)return;const l=pullAndroid();if(!l.length)return;pendingIn=l;quietIn=true;runPending()};
+window.mdRefresh=()=>{if(!sheet.classList.contains('on'))render()};
+window.mdBack=()=>{if(sheet.classList.contains('on')){closeSheet();return true}if(tab!=='home'){go('home');return true}return false};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')window.mdPull()});
 render();
-(async()=>{const tm=setTimeout(()=>{if(mode==='loading'){mode='local';loadLocal();runPending();render()}},10000);
- try{if(typeof claude!=='undefined'&&claude.use){db=await claude.use('db');const u=await claude.use('user');uid=u?await u.id():null}}catch(e){db=null}
+(async()=>{let tm;const arm=()=>{tm=setTimeout(()=>{if(mode==='loading'){mode='local';loadLocal();runPending();render()}else if(!ready)runPending()},10000)};
+ try{if(window.MD_BACKEND){const b=await window.MD_BACKEND;db=b&&b.db;uid=b&&b.uid;arm()}
+  else{arm();if(typeof claude!=='undefined'&&claude.use){db=await claude.use('db');const u=await claude.use('user');uid=u?await u.id():null}}}catch(e){db=null}
  if(!db||!uid){db=null;clearTimeout(tm);mode='local';loadLocal();runPending();return render()}
  db.collection('data/users/'+uid).onSnapshot(snap=>{
   for(const ch of snap.docChanges()){const id=ch.doc.id;if(ch.type==='removed'){if(id.startsWith('ops-'))delete S.ops[id.slice(4)];continue}
