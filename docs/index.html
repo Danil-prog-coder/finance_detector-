@@ -47,15 +47,15 @@ main{max-width:760px;margin:0 auto;padding:10px max(5vw,16px) 130px}
 .gauge svg{width:100%;display:block}
 .gauge .mid{position:absolute;left:0;right:0;bottom:4px;text-align:center}
 .pill{display:inline-block;background:var(--acc);color:var(--accInk);border-radius:999px;font-size:12px;padding:3px 10px;font-weight:500}
-.accs{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0;padding:4px 0 12px;scrollbar-width:none}
-.accs::-webkit-scrollbar{display:none}
-.acc{flex:0 0 152px;scroll-snap-align:start;background:color-mix(in srgb,var(--card) 78%,transparent);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:2px}
+.accs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:4px 0 12px}
+@media(min-width:640px){.accs{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.acc{background:color-mix(in srgb,var(--card) 78%,transparent);border-radius:20px;padding:12px;display:flex;flex-direction:column;gap:2px}
 .acc .ic{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;margin-bottom:10px}
 .acc .ic svg{width:18px;height:18px}
 .acc .num{font-weight:600;font-size:17px;white-space:nowrap}
-.acc .row{display:flex;align-items:center;gap:6px}
+.acc .row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:10px}
 .chipup{font-size:11px;color:var(--good);background:color-mix(in srgb,var(--good) 14%,transparent);border-radius:999px;padding:1px 6px;white-space:nowrap}
-.acc button{margin-top:10px;border:0;border-radius:999px;background:var(--soft);min-height:34px;font-size:13px;font-weight:500}
+.acc button{margin-top:auto;border:0;border-radius:999px;background:var(--soft);min-height:34px;font-size:13px;font-weight:500}
 .kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:4px}
 .kpi{padding:8px 4px;text-align:center}
 .kpi .num{font-size:15px;font-weight:600;white-space:nowrap}
@@ -268,7 +268,10 @@ async function flush(k){
 function save(...keys){persistLocal();if(!db)return;keys.forEach(k=>{dirty[k]=true;flush(k)})}
 
 /* ---------- calculations ---------- */
-const plan=mk=>{const p=S.settings.months[mk]||S.settings.def,lim={};let lt=0;for(const c of S.settings.secs){const v=+((p.lim||{})[c])||0;lim[c]=v;lt+=v}return{inc:+p.inc||0,save:+p.save||0,jar:+p.jar||0,lim,lt}};
+const hasExp=p=>p&&p.exp!=null&&p.exp!=='';
+/* exp — плановые затраты месяца: своя сумма из плана, а если её не задали — сумма лимитов по разделам */
+const plan=mk=>{const p=S.settings.months[mk]||S.settings.def,lim={};let lt=0;for(const c of S.settings.secs){const v=+((p.lim||{})[c])||0;lim[c]=v;lt+=v}
+ const ex=hasExp(p)?+p.exp||0:null;return{inc:+p.inc||0,save:+p.save||0,jar:+p.jar||0,lim,lt,ex,exp:ex??lt}};
 const isJar=o=>o.j==='jar';
 const opsOf=mk=>S.ops[mk]||[];
 const isExp=o=>o.t==='exp'||o.t==='ref';
@@ -443,37 +446,49 @@ function secCard(p,f){const st=S.settings,names=[...st.secs,...Object.keys(f.sec
  const rows=names.map(c=>({c,v:f.secs[c]||0,l:p.lim[c]||0})).filter(x=>x.v||x.l);
  return `<section class="card secs"><div class="head"><h2>Разделы</h2><button class="link" data-go="set">Лимиты</button></div>${rows.length?rows.map(x=>{const over=x.l>0&&x.v>x.l,pct=x.l>0?x.v/x.l*100:0;
   return `<div class="s"><span>${esc(x.c)}<small>${x.l>0?(over?`<span class="bad">в минусе на ${rub(x.v-x.l)}</span>`:`осталось ${rub(x.l-x.v)}`):'без лимита'}</small></span><span class="r num">${rub(x.v)}${x.l>0?`<small>из ${rub(x.l)}</small>`:''}</span>${x.l>0?`<div class="bar ${over?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%;background:${secColor(x.c)}"></i></div>`:''}</div>`}).join(''):'<div class="empty">Задайте лимиты разделам в настройках.</div>'}</section>`}
-function vHome(){const p=plan(cur),f=fact(cur),pe=p.lt,left=pe-f.exp,ratio=pe>0?f.exp/pe:0,tp=p.lt+p.save+p.jar;
+/* верхняя карточка: сумма, полоска и процент от плана месяца */
+function kpi(n,v,l,c,spend,suf){const pct=l>0?Math.round(v/l*100):null,over=(spend&&l>0&&v>l)||v<0;
+ return `<div class="kpi"><div class="lbl">${n}</div><div class="num"${v<0?' style="color:var(--bad)"':''}>${rub(v)}</div>${l>0?`<div class="bar ${over?'over':''}" style="height:5px;margin:7px 2px 0"><i style="width:${Math.min(100,Math.max(0,pct))}%;background:${c}"></i></div>
+  <div class="lbl" style="font-size:11px;margin-top:4px;${over?'color:var(--bad)':''}">${pct}% ${suf||'плана'}</div>`:''}</div>`}
+function planCard(p,f){const past=cur<THIS;
+ const rows=[{n:'Доход',v:f.inc,l:p.inc,c:GC.inc,g:1},{n:'Накопления',v:f.save,l:p.save,c:GC.save,g:1},{n:'Копилка на цели',v:f.jar,l:p.jar,c:GC.jar,g:1},{n:'Затраты',v:f.exp,l:p.exp,c:GC.exp}].filter(x=>x.v||x.l);
+ const note=x=>{if(x.g){if(x.l<=0)return'без плана';return x.v>=x.l?'<span class="pos">выполнено ✓'+(x.v>x.l?' · сверх плана +'+rub(x.v-x.l):'')+'</span>':(x.n==='Доход'?(past?'до плана не хватило ':'ещё не пришло '):(past?'не отложено ':'ещё отложить '))+rub(x.l-x.v)}
+  if(x.v>x.l)return`<span class="bad">перерасход ${rub(x.v-x.l)}</span>`;return past?`<span class="pos">+${rub(x.l-x.v)} — не потрачено</span>`:'осталось '+rub(x.l-x.v)};
+ const pc=x=>x.l>0?Math.round(x.v/x.l*100)+'%':'—';
+ const spare=p.ex!=null&&p.ex>p.lt?`<div class="lbl" style="border-top:1px solid var(--ln);padding-top:10px;font-size:13px">По разделам распределено ${rub(p.lt)} из плановых ${rub(p.exp)} · <span class="pos">запас +${rub(p.exp-p.lt)}</span></div>`:'';
+ return `<section class="card secs"><div class="head"><h2>Выполнение плана</h2><button class="link" data-go="set">Изменить план</button></div>${rows.length?rows.map(x=>{const over=!x.g&&x.v>x.l,pct=x.l>0?x.v/x.l*100:0;
+  return `<div class="s"><span>${x.n}<small>${note(x)}</small></span><span class="r num"><b style="font-weight:600;${over?'color:var(--bad)':''}">${pc(x)}</b><small>${rub(x.v)} из ${rub(x.l)}</small></span>${x.l>0?`<div class="bar ${over?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%;background:${x.c}"></i></div>`:''}</div>`}).join('')+spare:'<div class="empty">Заполните план месяца в настройках.</div>'}</section>`}
+function vHome(){const p=plan(cur),f=fact(cur),pe=p.exp,left=pe-f.exp,ratio=pe>0?f.exp/pe:0,tp=pe+p.save+p.jar;
  let perDay='';if(cur===THIS&&left>0){const dl=dim(cur)-now.getDate()+1;perDay=`≈ ${rub(left/dl)} в день · дней осталось: ${dl}`}
  const gl=S.goals.items.slice(0,3);
  const accs=[{n:'Свободно за '+MON[+cur.slice(5)-1].toLowerCase(),v:f.free,c:'#2f9e63',i:'wallet',b:'+ Доход',q:'inc'},{n:'Накопления',v:totalSav(),c:'#5b8def',i:'pig',b:'Отложить',q:'save'},
   {n:'Копилка на цели',v:jarBal(),c:'#eda54b',i:'star',b:'Положить',q:'jar'},{n:'Вклад',v:S.deposit.balance,c:'#8a5cc7',i:'bank',b:'Открыть',q:'dep',chip:'+'+String(S.deposit.rate).replace('.',',')+'%'}];
- const parts=[{n:'Расходы',c:GC.exp,v:f.exp,p:p.lt},{n:'Накопления',c:GC.save,v:f.save,p:p.save,s:1},{n:'Копилка',c:GC.jar,v:f.jar,p:p.jar,s:1}];
+ const parts=[{n:'Расходы',c:GC.exp,v:f.exp,p:pe},{n:'Накопления',c:GC.save,v:f.save,p:p.save,s:1},{n:'Копилка',c:GC.jar,v:f.jar,p:p.jar,s:1}];
  const recent=opsOf(cur).slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0)).slice(0,5);
  return `<section class="hero"><div class="gauge">${gauge(ratio,f.exp)}<div class="mid"><div class="lbl">${left>=0?'Можно ещё потратить':'Перерасход'}</div>
-  <div class="big num" data-n="${Math.abs(left)}" style="color:${left>=0?'var(--ink)':'var(--bad)'}">${rub(Math.abs(left))}</div><span class="pill">Лимит ${rub(pe)}</span></div></div>
+  <div class="big num" data-n="${Math.abs(left)}" style="color:${left>=0?'var(--ink)':'var(--bad)'}">${rub(Math.abs(left))}</div><span class="pill">План трат ${rub(pe)}</span></div></div>
   <div class="lbl" style="margin-top:8px">${perDay||esc(mName(cur))}</div></section>
  ${inbBanner()}
  <div class="accs">${accs.map(a=>`<div class="acc"><div class="ic" style="background:color-mix(in srgb,${a.c} 16%,transparent);color:${a.c}">${svgI(ICO[a.i])}</div><div class="lbl">${a.n}</div>
   <div class="row"><span class="num" data-n="${a.v}">${rub(a.v)}</span>${a.chip?`<span class="chipup">${esc(a.chip)}</span>`:''}</div><button data-q="${a.q}">${a.b}</button></div>`).join('')}</div>
  <button class="btn w" data-xf style="margin:-2px 0 12px">⇄ Перевести между счетами</button>
- <section class="card"><div class="kpis"><div class="kpi"><div class="lbl">Доход</div><div class="num">${rub(f.inc)}</div></div><div class="kpi"><div class="lbl">Расходы</div><div class="num">${rub(f.exp)}</div></div>
-  <div class="kpi"><div class="lbl">Отложено</div><div class="num">${rub(f.saved)}</div></div><div class="kpi"><div class="lbl">Свободно</div><div class="num" style="color:${f.free<0?'var(--bad)':'inherit'}">${rub(f.free)}</div></div></div></section>
+ <section class="card"><div class="kpis">${kpi('Доход',f.inc,p.inc,GC.inc)}${kpi('Расходы',f.exp,pe,GC.exp,1)}${kpi('Отложено',f.saved,p.save+p.jar,GC.save)}${kpi('Свободно',f.free,f.inc,'#4fa3b5',0,'дохода')}</div></section>
  ${secCard(p,f)}
+ ${planCard(p,f)}
  <section class="card"><div class="head"><h2>Бюджет месяца</h2><button class="link" data-go="set">Изменить план</button></div>
   <div class="donut"><div class="d">${donut(parts,tp)}<div class="c"><span class="lbl">План</span><b class="num">${rub(tp)}</b></div></div>
   <div class="leg">${parts.map(x=>{const over=!x.s&&x.v>x.p;return `<div><i style="background:${x.c}"></i><span>${x.n}<small class="lbl" style="display:block;font-size:12px;color:${over?'var(--bad)':'var(--mu)'}">${x.s?(x.v>=x.p&&x.p>0?'выполнено ✓':'ещё '+rub(Math.max(0,x.p-x.v))):over?'перерасход '+rub(x.v-x.p):'осталось '+rub(x.p-x.v)}</small></span><span class="num">${rub(x.v)}<small class="lbl" style="display:block;text-align:right;font-size:12px">из ${rub(x.p)}</small></span></div>`}).join('')}</div></div>
   <div class="lbl" style="margin-top:10px">Ожидаемый доход ${rub(p.inc)} · пришло ${rub(f.inc)}${S.settings.months[cur]?'':' · стандартный план'}</div></section>
  <section class="card"><div class="head"><h2>Последние операции</h2><button class="link" data-go="ops">Все</button></div>${recent.length?`<div>${recent.map(opRow).join('')}</div>`:'<div class="empty">Пока пусто. Нажмите «+» внизу, чтобы добавить первую операцию.</div>'}</section>
- <section class="card"><h2>Темп трат</h2><div class="fig" id="fPace"><svg></svg></div><div class="legend"><span><i style="background:var(--liv)"></i>Потрачено нарастающим</span><span><i style="background:#a99bbd"></i>Лимит</span></div></section>
+ <section class="card"><h2>Темп трат</h2><div class="fig" id="fPace"><svg></svg></div><div class="legend"><span><i style="background:var(--liv)"></i>Потрачено нарастающим</span><span><i style="background:#a99bbd"></i>План трат</span></div></section>
  <section class="card"><div class="sh"><h2>Расходы и сбережения</h2><div class="seg" style="margin:0;flex:none">${[6,12].map(k=>`<button data-rng="${k}" aria-pressed="${rng===k}" style="padding:0 12px;white-space:nowrap">${k===6?'6 мес':'Год'}</button>`).join('')}</div></div>
   <div class="fig" id="f6"><svg></svg></div><div class="legend"><span><i style="background:#2f9e63"></i>Доходы</span><span><i style="background:#e58fb0"></i>Расходы</span><span><i style="background:#5b8def"></i>Отложено всего</span></div></section>
  ${savCard('all')}${savCard('dep')}${savCard('jar')}
  ${gl.length?`<section class="card"><div class="head"><h2>Цели</h2><button class="link" data-go="goals">Все</button></div>${gl.map(goalCard).join('')}</section>`:''}`}
-function afterHome(){const f=opsOf(cur).filter(isExp),n=dim(cur),pe=plan(cur).lt;
+function afterHome(){const f=opsOf(cur).filter(isExp),n=dim(cur),pe=plan(cur).exp;
  const daily=Array(n).fill(0);f.forEach(o=>{daily[+o.d.slice(8)-1]+=expV(o)});
  const lastDay=cur===THIS?now.getDate():cur<THIS?n:0;let c=0;const act=daily.map((v,i)=>{c+=v;return i<lastDay?c:null});
- chart($('#fPace'),n,[{name:'Потрачено',vals:act,color:'#8a5cc7',area:true},{name:'Лимит',vals:[...Array(n)].map((_,i)=>pe*(i+1)/n),color:'#a99bbd',dash:true}],i=>String(i+1),{tipX:i=>(i+1)+' '+MONS[+cur.slice(5)-1]});
+ chart($('#fPace'),n,[{name:'Потрачено',vals:act,color:'#8a5cc7',area:true},{name:'План трат',vals:[...Array(n)].map((_,i)=>pe*(i+1)/n),color:'#a99bbd',dash:true}],i=>String(i+1),{tipX:i=>(i+1)+' '+MONS[+cur.slice(5)-1]});
  const ms=[...Array(rng)].map((_,i)=>addM(cur,i-rng+1)),fs=ms.map(fact),lb=ms.map(m=>MONS[+m.slice(5)-1]);
  const cut=v=>ms.map((m,i)=>m<=THIS?v[i]:null);chart($('#f6'),ms.length,[{name:'Доходы',color:'#2f9e63',area:true,vals:cut(fs.map(x=>x.inc))},{name:'Расходы',color:'#e58fb0',area:true,vals:cut(fs.map(x=>x.exp))},{name:'Отложено',color:'#5b8def',area:true,vals:cut(fs.map(x=>Math.max(0,x.saved)))}],i=>lb[i],{all:rng===6,tipX:i=>mName(ms[i])});
 }
@@ -592,25 +607,30 @@ function afterDep(){const d=S.deposit;let b=d.balance;const pr=[b];for(let i=0;i
  chart($('#fDep'),13,[{name:'С процентами',vals:pr,color:'#5b8def',area:true},{name:'Без процентов',vals:nt,color:'#a99bbd',dash:true}],i=>{const m=addM(THIS,i);return MONS[+m.slice(5)-1]})}
 
 let secOrig=null,incOrig=null;
+const rawExp=o=>'ex' in o?o.ex:hasExp(o)?+o.exp:null;
+const limSumOf=o=>S.settings.secs.reduce((s,c)=>s+(+((o.lim||{})[c])||0),0);
+function planInfo(o){const ls=limSumOf(o),r=rawExp(o),ex=r??ls,un=(+o.inc||0)-ex-(+o.save||0)-(+o.jar||0);let sp='';
+ if(r!=null&&r>ls)sp=`<div class="lbl" style="margin-top:10px">Лимиты по разделам: ${rub(ls)} из плановых затрат ${rub(r)}<br><b class="pos" style="font-size:16px">+${rub(r-ls)}</b> — запас сверх лимитов: эти деньги не расписаны по разделам</div>`;
+ else if(r!=null&&r<ls)sp=`<div class="lbl" style="margin-top:10px">Лимиты по разделам: ${rub(ls)} — <span class="bad">больше плановых затрат на ${rub(ls-r)}</span></div>`;
+ return sp+`<div class="lbl" style="margin:10px 0">Не распределено из дохода: <b style="color:${un<0?'var(--bad)':'var(--ink)'}">${rub(un)}</b></div>`}
 let secEdit=null;const draft={m:null,d:null};
 function vSet(){const st=S.settings,own=!!st.months[cur],p=draft.m||plan(cur),d=draft.d||st.def;if(!secOrig)secOrig=st.secs.slice();if(!incOrig)incOrig=st.cats.inc.slice();
  const limSum=o=>st.secs.reduce((s,c)=>s+(+((o.lim||{})[c])||0),0);
- const fields=(pre,o)=>`<div class="grid2"><label class="f"><span>Доход (ожидаемый)</span><input data-${pre}="inc" inputmode="decimal" value="${esc(o.inc)}"></label><label class="f"><span>Накопления</span><input data-${pre}="save" inputmode="decimal" value="${esc(o.save)}"></label>
-  <label class="f"><span>Копилка на цели</span><input data-${pre}="jar" inputmode="decimal" value="${esc(o.jar||0)}"></label></div>
-  <div class="head" style="margin:6px 0 8px"><h3 style="margin:0">Лимиты по разделам</h3><span class="lbl num">всего ${rub(limSum(o))}</span></div>
+ const fields=(pre,o)=>`<div class="grid2"><label class="f"><span>Доход (ожидаемый)</span><input data-${pre}="inc" inputmode="decimal" value="${esc(o.inc)}"></label><label class="f"><span>Плановые затраты</span><input data-${pre}="exp" inputmode="decimal" value="${esc(rawExp(o)??'')}" placeholder="= сумме лимитов"></label>
+  <label class="f"><span>Накопления</span><input data-${pre}="save" inputmode="decimal" value="${esc(o.save)}"></label><label class="f"><span>Копилка на цели</span><input data-${pre}="jar" inputmode="decimal" value="${esc(o.jar||0)}"></label></div>
+  <div class="head" style="margin:6px 0 8px"><h3 style="margin:0">Лимиты по разделам</h3><span class="lbl num" data-ls="${pre}">всего ${rub(limSum(o))}</span></div>
   ${secEdit===pre?`<p class="lbl" style="margin:-4px 0 10px">Разделы общие для всех месяцев. Стрелки меняют порядок, × убирает раздел, название можно исправить прямо в поле.</p>
    ${st.secs.map((c,i)=>`<div class="catrow"><input data-cat="secs" data-i="${i}" value="${esc(c)}"><button class="ib" data-mv="-1" data-i="${i}" aria-label="Выше"${i?'':' disabled'}>↑</button><button class="ib" data-mv="1" data-i="${i}" aria-label="Ниже"${i<st.secs.length-1?'':' disabled'}>↓</button><button class="ib" data-delcat="secs" data-i="${i}" aria-label="Убрать">×</button></div>`).join('')}
    <div class="btns" style="margin-top:8px"><button class="btn" data-addcat="secs">+ Раздел</button><button class="btn p" id="secDone">Готово</button></div>`
   :st.secs.map((c,i)=>`<label class="lim"><span>${esc(c)}</span><input data-${pre}l="${i}" inputmode="decimal" value="${esc(+((o.lim||{})[c])||0)}"></label>`).join('')+
-   (secEdit?'':`<button class="btn" data-secedit="${pre}" style="margin-top:6px">Разделы: добавить, убрать, порядок</button>`)}`;
- const un=o=>(+o.inc||0)-limSum(o)-(+o.save||0)-(+o.jar||0);
+   (secEdit?'':`<button class="btn" data-secedit="${pre}" style="margin-top:6px">Разделы: добавить, убрать, порядок</button>`)}
+  <div data-info="${pre}">${planInfo(o)}</div>`;
  const catEd=g=>`<div id="cat-${g}">${listOf(g).map((c,i)=>`<div class="catrow"><input data-cat="${g}" data-i="${i}" value="${esc(c)}"><button class="ib" data-delcat="${g}" data-i="${i}" aria-label="Удалить">×</button></div>`).join('')}<button class="btn" data-addcat="${g}" style="margin-top:4px">+ ${g==='secs'?'Раздел':'Категория'}</button></div>`;
  const rules=Object.entries(S.auto.rules);
  return `<section class="card"><h2>План на ${esc(mName(cur))}</h2><p class="lbl" style="margin-top:-6px">${own?'У этого месяца свой план.':'Сейчас действует стандартный план. Измените цифры — и у месяца появится свой.'}</p>
-  ${fields('m',p)}<div class="lbl" style="margin:10px 0">Не распределено: <b style="color:${un(p)<0?'var(--bad)':'var(--ink)'}">${rub(un(p))}</b></div>
+  ${fields('m',p)}
   ${secEdit?'':'<div class="btns"><button class="btn p" id="sMonth">Сохранить для месяца</button><button class="btn" id="sReset">Вернуть стандартный</button></div>'}</section>
- <section class="card"><h2>Стандартный план</h2><p class="lbl" style="margin-top:-6px">Действует для всех месяцев, у которых нет своего плана.</p>${fields('d',d)}
-  <div class="lbl" style="margin:10px 0">Не распределено: <b>${rub(un(d))}</b></div>${secEdit?'':'<button class="btn p" id="sDef">Сохранить</button>'}</section>
+ <section class="card"><h2>Стандартный план</h2><p class="lbl" style="margin-top:-6px">Действует для всех месяцев, у которых нет своего плана.</p>${fields('d',d)}${secEdit?'':'<button class="btn p" id="sDef">Сохранить</button>'}</section>
  <section class="card"><h2>Категории доходов</h2><p class="lbl" style="margin-top:-6px">Из них выбирается категория при добавлении дохода. Название можно исправить прямо в поле — старые записи переименуются тоже.</p>
   ${catEd('inc')}<button class="btn p" id="sInc" style="margin-top:10px">Сохранить</button></section>
  <section class="card"><h2>Сообщения банков</h2><p class="lbl" style="margin-top:-6px">Сбер, Яндекс Банк и МТС Банк. Понятные траты добавляются сами, непонятные попадают в «Неразобранное». Переводы между своими счетами не считаются тратой.</p>
@@ -787,6 +807,9 @@ sin.addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return
 });
 sin.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='oA'){e.preventDefault();saveOp()}if(e.key==='Enter'&&e.target.id==='dBal'){e.preventDefault();$('#dBalGo').click()}});
 sin.addEventListener('input',e=>{if(e.target.id==='xA'&&xs)xs.a=e.target.value});
+/* план в настройках: запас и «не распределено» пересчитываются прямо при вводе */
+$('#view').addEventListener('input',e=>{if(tab!=='set'||secEdit)return;const d=e.target.dataset;const pre=('m' in d||'ml' in d)?'m':('d' in d||'dl' in d)?'d':'';if(!pre)return;
+ const o=readPlan(pre),i=document.querySelector(`[data-info="${pre}"]`),l=document.querySelector(`[data-ls="${pre}"]`);if(i)i.innerHTML=planInfo(o);if(l)l.textContent='всего '+rub(limSumOf(o))});
 
 $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-goal]');if(!t)return;
  if(t.dataset.op){const o=allOps().find(x=>x.id===t.dataset.op);if(o){ed=clone(o);ed._new=false;drawOp()}return}
@@ -844,6 +867,7 @@ $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-g
 function keepDrafts(){if(secEdit)return;for(const k of ['m','d'])if(document.querySelector(`[data-${k}="inc"]`))draft[k]=readPlan(k)}
 function readCats(){document.querySelectorAll('[data-cat]').forEach(i=>{listOf(i.dataset.cat)[+i.dataset.i]=i.value})}
 function readPlan(pre){const o={lim:{}};['inc','save','jar'].forEach(k=>o[k]=num(document.querySelector(`[data-${pre}="${k}"]`).value));
+ const ev=document.querySelector(`[data-${pre}="exp"]`).value.trim();if(ev)o.exp=num(ev);
  S.settings.secs.forEach((c,i)=>{const el=document.querySelector(`[data-${pre}l="${i}"]`);o.lim[c]=el?num(el.value):0});return o}
 
 /* ---------- boot ---------- */
