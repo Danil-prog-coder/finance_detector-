@@ -176,6 +176,9 @@ textarea{min-height:120px;font-size:13px}
 .secs .s{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 0;border-top:1px solid var(--ln);font-size:14px}
 .secs .s:first-of-type{border-top:0;padding-top:0}.secs .s .bar{grid-column:1/-1}
 .secs .s small{display:block;font-size:12px;color:var(--mu)}.secs .s .r small{text-align:right}
+.secs button.s{width:100%;background:none;border:0;border-top:1px solid var(--ln);text-align:left;grid-template-columns:minmax(0,1fr) auto 10px;align-items:center}
+.secs button.s:first-of-type{border-top:0}.secs .s .chev{color:var(--mu);font-size:20px;line-height:1}
+.back{min-height:38px;padding:6px 14px;margin-bottom:6px}
 .bad{color:var(--bad)}
 .inb{display:flex;align-items:center;gap:14px;width:100%;text-align:left;border:0;background:color-mix(in srgb,var(--jar) 18%,var(--card));color:var(--ink);border-radius:20px;padding:14px 16px;margin-bottom:12px}
 .inb b{font-size:24px;font-weight:600;min-width:30px;text-align:center}.inb small{display:block;color:var(--mu);font-size:13px}
@@ -445,7 +448,28 @@ function donut(parts,total){const C=2*Math.PI*78;let off=0,o=`<circle cx="100" c
 function secCard(p,f){const st=S.settings,names=[...st.secs,...Object.keys(f.secs).filter(c=>!st.secs.includes(c))];
  const rows=names.map(c=>({c,v:f.secs[c]||0,l:p.lim[c]||0})).filter(x=>x.v||x.l);
  return `<section class="card secs"><div class="head"><h2>Разделы</h2><button class="link" data-go="set">Лимиты</button></div>${rows.length?rows.map(x=>{const over=x.l>0&&x.v>x.l,pct=x.l>0?x.v/x.l*100:0;
-  return `<div class="s"><span>${esc(x.c)}<small>${x.l>0?(over?`<span class="bad">в минусе на ${rub(x.v-x.l)}</span>`:`осталось ${rub(x.l-x.v)}`):'без лимита'}</small></span><span class="r num">${rub(x.v)}${x.l>0?`<small>из ${rub(x.l)}</small>`:''}</span>${x.l>0?`<div class="bar ${over?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%;background:${secColor(x.c)}"></i></div>`:''}</div>`}).join(''):'<div class="empty">Задайте лимиты разделам в настройках.</div>'}</section>`}
+  return `<button class="s" data-sec="${esc(x.c)}" aria-label="${esc(x.c)}: все траты"><span>${esc(x.c)}<small>${x.l>0?(over?`<span class="bad">в минусе на ${rub(x.v-x.l)}</span>`:`осталось ${rub(x.l-x.v)}`):'без лимита'}</small></span><span class="r num">${rub(x.v)}${x.l>0?`<small>из ${rub(x.l)}</small>`:''}</span><span class="chev" aria-hidden="true">›</span>${x.l>0?`<span class="bar ${over?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%;background:${secColor(x.c)}"></i></span>`:''}</button>`}).join(''):'<div class="empty">Задайте лимиты разделам в настройках.</div>'}</section>`}
+/* страница раздела: все траты месяца, отнесённые к этому разделу */
+let secView=null;
+const times=n=>n+' '+(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?'раза':'раз');
+function vSec(){const c=secView,p=plan(cur),f=fact(cur),l=p.lim[c]||0,v=f.secs[c]||0,left=l-v,over=l>0&&v>l,col=secColor(c);
+ const list=opsOf(cur).filter(o=>isExp(o)&&o.c===c).sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0));
+ const prev=fact(addM(cur,-1)).secs[c]||0;
+ let perDay='';if(cur===THIS&&l>0&&left>0){const dl=dim(cur)-now.getDate()+1;perDay=`≈ ${rub(left/dl)} в день · дней осталось: ${dl}`}
+ const by={};list.forEach(o=>{const nm=(o.m||o.n||'Без названия').trim(),k=mkey(nm)||nm,b=by[k]=by[k]||{nm,v:0,n:0};b.v+=expV(o);b.n++});
+ const top=Object.values(by).sort((a,b)=>b.v-a.v).slice(0,8),mx=Math.max(1,...top.map(b=>b.v));
+ const days=[...new Set(list.map(o=>o.d))];
+ return `<button class="btn back" data-go="home">‹ Обзор</button>
+ <section class="hero"><div class="lbl">Потрачено за ${esc(mName(cur).toLowerCase())}</div><div class="big num" data-n="${v}">${rub(v)}</div>
+  ${l>0?`<div class="bar ${over?'over':''}" style="max-width:340px;margin:10px auto 6px"><i style="width:${Math.min(100,Math.max(0,v/l*100))}%;background:${col}"></i></div>
+  <div class="lbl">${over?`<span class="bad">в минусе на ${rub(v-l)}</span>`:'осталось '+rub(left)} · лимит ${rub(l)}</div>`:'<div class="lbl">Лимит не задан</div>'}
+  ${perDay?`<div class="lbl">${perDay}</div>`:''}<div class="lbl">В прошлом месяце: ${rub(prev)}</div>
+  <div class="btns" style="margin-top:14px"><button class="btn p" data-addsec>+ Трата в «${esc(c)}»</button></div></section>
+ ${top.length>1?`<section class="card cats"><h2>Где тратили</h2>${top.map(b=>`<div class="c"><span>${esc(b.nm)} <span class="lbl" style="font-size:12px">· ${times(b.n)}</span></span><span class="r num">${rub(b.v)}</span><div class="bar"><i style="width:${Math.max(0,b.v/mx*100)}%;background:${col}"></i></div></div>`).join('')}</section>`:''}
+ <h2 style="margin:8px 4px 0">Операции${list.length?' · '+list.length:''}</h2>
+ ${list.length?days.map(d=>{const its=list.filter(x=>x.d===d),ds=its.reduce((s,x)=>s+expV(x),0);
+  return `<div class="day">${esc(dLabel(d))} · ${ds<0?'вернули '+rub(-ds):rub(ds)}</div><div class="list">${its.map(opRow).join('')}</div>`}).join('')
+  :`<div class="empty">За ${esc(mName(cur).toLowerCase())} в этом разделе трат нет.</div>`}`}
 /* верхняя карточка: сумма, полоска и процент от плана месяца */
 function kpi(n,v,l,c,spend,suf){const pct=l>0?Math.round(v/l*100):null,over=(spend&&l>0&&v>l)||v<0;
  return `<div class="kpi"><div class="lbl">${n}</div><div class="num"${v<0?' style="color:var(--bad)"':''}>${rub(v)}</div>${l>0?`<div class="bar ${over?'over':''}" style="height:5px;margin:7px 2px 0"><i style="width:${Math.min(100,Math.max(0,pct))}%;background:${c}"></i></div>
@@ -658,13 +682,14 @@ let animNext=true;
 function countUp(root){const els=root.querySelectorAll('[data-n]');if(!els.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const t0=performance.now();
  const step=t=>{const k=Math.min(1,(t-t0)/900),e=1-Math.pow(1-k,3);els.forEach(el=>{el.textContent=rub(+el.dataset.n*e)});if(k<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
 function render(){$('#mName').textContent=mName(cur);
- document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===tab));
- $('#ttl').textContent={home:'Обзор',ops:'Операции',goals:'Цели и копилка',dep:'Вклад',set:'Настройки'}[tab];
+ if(tab==='sec'&&!secView)tab='home';
+ document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-current',b.dataset.t===(tab==='sec'?'home':tab)));
+ $('#ttl').textContent={home:'Обзор',ops:'Операции',goals:'Цели и копилка',dep:'Вклад',set:'Настройки',sec:secView}[tab];
  const v=$('#view');if(v.contains(document.activeElement)&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;
  if(mode==='loading'){v.innerHTML='<div class="empty">Загрузка…</div>';return}
  const banner=mode==='local'?'<div class="note">Облачное хранилище недоступно — данные сохраняются только в этом браузере. Сделайте резервную копию в Настройках.</div>':'';
  const an=animNext;animNext=false;v.classList.toggle('anim',an);
- v.innerHTML=banner+({home:vHome,ops:vOps,goals:vGoals,dep:vDep,set:vSet}[tab])();
+ v.innerHTML=banner+({home:vHome,ops:vOps,goals:vGoals,dep:vDep,set:vSet,sec:vSec}[tab])();
  if(an){[...v.children].forEach((c,i)=>c.style.animationDelay=Math.min(i,8)*60+'ms');v.querySelectorAll('.acc').forEach((c,i)=>c.style.animationDelay=150+i*70+'ms');countUp(v);clearTimeout(v._t);v._t=setTimeout(()=>v.classList.remove('anim'),2200)}
  if(tab==='home')afterHome();if(tab==='dep')afterDep();drawSav()}
 function go(t){animNext=true;tab=t;secOrig=null;incOrig=null;secEdit=null;draft.m=draft.d=null;try{history.replaceState(null,'','#'+t)}catch(e){}window.scrollTo(0,0);render()}
@@ -823,6 +848,8 @@ $('#view').addEventListener('click',e=>{const t=e.target.closest('button,[data-g
  if(t.dataset.pick){const c=t.closest('.card');c.querySelectorAll('.mrow').forEach(r=>r.style.background='');t.style.background='var(--card2)';c._pick&&c._pick(+t.dataset.pick);return}
  if(t.dataset.goal){const g=S.goals.items.find(x=>x.id===t.dataset.goal);if(g)goalSheet(g);return}
  if(t.id==='addGoal')return goalSheet(null);
+ if(t.dataset.sec!==undefined){secView=t.dataset.sec;return go('sec')}
+ if(t.hasAttribute('data-addsec'))return opSheet(null,{t:'exp',c:secView});
  if(t.dataset.go)return go(t.dataset.go);
  if(t.hasAttribute('data-xf'))return xfSheet();
  if(t.id==='sPct'){const v=num($('#sPctV').value);if(v<=0||v>100)return toast('Процент — от 1 до 100');S.settings.trPct=v;save('settings');t.blur();render();return toast('Процент перевода: '+v+'%')}
