@@ -479,6 +479,30 @@ function planCard(p,f){const past=cur<THIS;
  const spare=p.ex!=null&&p.ex>p.lt?`<div class="lbl" style="border-top:1px solid var(--ln);padding-top:10px;font-size:13px">По разделам распределено ${rub(p.lt)} из плановых ${rub(p.exp)} · <span class="pos">запас +${rub(p.exp-p.lt)}</span></div>`:'';
  return `<section class="card secs"><div class="head"><h2>Выполнение плана</h2><button class="link" data-go="set">Изменить план</button></div>${rows.length?rows.map(x=>{const over=!x.g&&x.v>x.l,pct=x.l>0?x.v/x.l*100:0;
   return `<div class="s"><span>${x.n}<small>${note(x)}</small></span><span class="r num"><b style="font-weight:600;${over?'color:var(--bad)':''}">${pc(x)}</b><small>${rub(x.v)} из ${rub(x.l)}</small></span>${x.l>0?`<div class="bar ${over?'over':''}"><i style="width:${Math.min(100,Math.max(0,pct))}%;background:${x.c}"></i></div>`:''}</div>`}).join('')+spare:'<div class="empty">Заполните план месяца в настройках.</div>'}</section>`}
+const rngSeg=()=>`<div class="seg" style="margin:0;flex:none">${[6,12].map(k=>`<button data-rng="${k}" aria-pressed="${rng===k}" style="padding:0 12px;white-space:nowrap">${k===6?'6 мес':'Год'}</button>`).join('')}</div>`;
+/* итог месяца: доходы − расходы. Отложенное (накопления, копилка, вклад) расходом не считается */
+const signed=(v,f)=>{const x=Math.round(v);return(x>0?'+':x<0?'−':'')+f(Math.abs(x))};
+const netCard=()=>`<section class="card"><div class="sh"><h2>Итог месяца</h2>${rngSeg()}</div><div class="savsum" id="netSum"></div>
+ <div class="fig" id="fNet" style="height:240px"><svg role="img"></svg></div><div class="legend"><span><i style="background:var(--good)"></i>Осталось</span><span><i style="background:var(--bad)"></i>Ушли в минус</span><span>Доходы минус расходы</span></div></section>`;
+function drawNet(){const el=$('#fNet'),ms=[...Array(rng)].map((_,i)=>addM(cur,i-rng+1)),n=ms.length;
+ const d=ms.map(m=>{if(m>THIS||!opsOf(m).length)return null;const f=fact(m);return{inc:f.inc,exp:f.exp,v:Math.round(f.inc-f.exp)}});
+ const colr=v=>v>0?'var(--good)':v<0?'var(--bad)':'var(--mu)';let sel=n-1;
+ /* шкала симметричная, чтобы ноль всегда был посередине; верх — круглое число */
+ const mx=Math.max(1000,...d.map(x=>x?Math.abs(x.v):0)),pw=10**Math.floor(Math.log10(mx)),top=[1,2,4,6,8,10].find(k=>k*pw>=mx)*pw;
+ const info=()=>{const x=d[sel],m=ms[sel];$('#netSum').innerHTML=`<div class="big num" style="font-size:34px;color:${x?colr(x.v):'var(--ink)'}">${x?signed(x.v,rub):'—'}</div>
+  <div class="lbl">${esc(mName(m))}${m===THIS?' · месяц ещё идёт':''}<br>${x?`доходы ${rub(x.inc)} · расходы ${rub(x.exp)}`:'нет операций'}</div>`};
+ el._draw=()=>{const s=el.querySelector('svg'),W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const L=44,T=20,B=44,ih=H-T-B,y0=T+ih/2,cw=(W-L)/n,bw=Math.min(24,cw*.62),X=i=>L+cw*(i+.5),Y=v=>y0-v/top*ih/2;el._geo={L,cw};let o='';
+  [1,.5,0,-.5,-1].forEach(k=>{const y=Y(k*top);o+=`<line x1="${L}" x2="${W}" y1="${y}" y2="${y}" ${k?'stroke-dasharray="3 5"':'stroke-width="1.5"'} style="stroke:var(${k?'--ln':'--mu'})"/><text x="${L-8}" y="${y+4}" text-anchor="end" font-size="11" style="fill:var(--mu)">${signed(k*top,short)}</text>`});
+  d.forEach((x,i)=>{const on=i===sel,step=n>6&&W<520?2:1;
+   if(on)o+=`<rect x="${X(i)-cw/2+1}" y="2" width="${cw-2}" height="${H-4}" rx="10" style="fill:var(--soft)" fill-opacity=".55"/>`;
+   if((n-1-i)%step===0)o+=`<text x="${X(i)}" y="${H-9}" text-anchor="middle" font-size="11" style="fill:var(${on?'--ink':'--mu'})">${MONS[+ms[i].slice(5)-1]}</text>`;
+   if(!x)return;const h=Math.abs(Y(x.v)-y0),q=Math.min(4,h),k=x.v<0?1:-1,a=X(i)-bw/2,b=a+bw,e=y0+k*h;
+   if(x.v)o+=`<path class="ar" data-net="${i}" d="M${a},${y0} V${e-k*q} Q${a},${e} ${a+q},${e} H${b-q} Q${b},${e} ${b},${e-k*q} V${y0} Z" style="fill:${colr(x.v)}"/>`;
+   if(n<=6||W>=520)o+=`<text x="${X(i)}" y="${x.v<0?e+14:e-6}" text-anchor="middle" font-size="11" font-weight="600" style="fill:var(--ink)">${signed(x.v,short)}</text>`});
+  s.setAttribute('aria-label','Итог по месяцам: '+ms.map((m,i)=>mName(m)+' — '+(d[i]?signed(d[i].v,rub):'нет операций')).join('; '));s.innerHTML=o};
+ el.onpointerdown=el.onpointermove=e=>{const g=el._geo;if(!g)return;const i=Math.max(0,Math.min(n-1,Math.floor((e.clientX-el.getBoundingClientRect().left-g.L)/g.cw)));if(i!==sel){sel=i;info();el._draw()}};
+ info();ro.observe(el)}
 function vHome(){const p=plan(cur),f=fact(cur),pe=p.exp,left=pe-f.exp,ratio=pe>0?f.exp/pe:0,tp=pe+p.save+p.jar;
  let perDay='';if(cur===THIS&&left>0){const dl=dim(cur)-now.getDate()+1;perDay=`≈ ${rub(left/dl)} в день · дней осталось: ${dl}`}
  const gl=S.goals.items.slice(0,3);
@@ -486,7 +510,7 @@ function vHome(){const p=plan(cur),f=fact(cur),pe=p.exp,left=pe-f.exp,ratio=pe>0
   {n:'Копилка на цели',v:jarBal(),c:'#eda54b',i:'star',b:'Положить',q:'jar'},{n:'Вклад',v:S.deposit.balance,c:'#8a5cc7',i:'bank',b:'Открыть',q:'dep',chip:'+'+String(S.deposit.rate).replace('.',',')+'%'}];
  const parts=[{n:'Расходы',c:GC.exp,v:f.exp,p:pe},{n:'Накопления',c:GC.save,v:f.save,p:p.save,s:1},{n:'Копилка',c:GC.jar,v:f.jar,p:p.jar,s:1}];
  const recent=opsOf(cur).slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0)).slice(0,5);
- return `<section class="hero"><div class="gauge">${gauge(ratio,f.exp)}<div class="mid"><div class="lbl">${left>=0?'Можно ещё потратить':'Перерасход'}</div>
+ return `${netCard()}<section class="hero"><div class="gauge">${gauge(ratio,f.exp)}<div class="mid"><div class="lbl">${left>=0?'Можно ещё потратить':'Перерасход'}</div>
   <div class="big num" data-n="${Math.abs(left)}" style="color:${left>=0?'var(--ink)':'var(--bad)'}">${rub(Math.abs(left))}</div><span class="pill">План трат ${rub(pe)}</span></div></div>
   <div class="lbl" style="margin-top:8px">${perDay||esc(mName(cur))}</div></section>
  ${inbBanner()}
@@ -502,11 +526,11 @@ function vHome(){const p=plan(cur),f=fact(cur),pe=p.exp,left=pe-f.exp,ratio=pe>0
   <div class="lbl" style="margin-top:10px">Ожидаемый доход ${rub(p.inc)} · пришло ${rub(f.inc)}${S.settings.months[cur]?'':' · стандартный план'}</div></section>
  <section class="card"><div class="head"><h2>Последние операции</h2><button class="link" data-go="ops">Все</button></div>${recent.length?`<div>${recent.map(opRow).join('')}</div>`:'<div class="empty">Пока пусто. Нажмите «+» внизу, чтобы добавить первую операцию.</div>'}</section>
  <section class="card"><h2>Темп трат</h2><div class="fig" id="fPace"><svg></svg></div><div class="legend"><span><i style="background:var(--liv)"></i>Потрачено нарастающим</span><span><i style="background:#a99bbd"></i>План трат</span></div></section>
- <section class="card"><div class="sh"><h2>Расходы и сбережения</h2><div class="seg" style="margin:0;flex:none">${[6,12].map(k=>`<button data-rng="${k}" aria-pressed="${rng===k}" style="padding:0 12px;white-space:nowrap">${k===6?'6 мес':'Год'}</button>`).join('')}</div></div>
+ <section class="card"><div class="sh"><h2>Расходы и сбережения</h2>${rngSeg()}</div>
   <div class="fig" id="f6"><svg></svg></div><div class="legend"><span><i style="background:#2f9e63"></i>Доходы</span><span><i style="background:#e58fb0"></i>Расходы</span><span><i style="background:#5b8def"></i>Отложено всего</span></div></section>
- ${savCard('all')}${savCard('dep')}${savCard('jar')}
+ ${savCard('all')}${savCard('dep')}
  ${gl.length?`<section class="card"><div class="head"><h2>Цели</h2><button class="link" data-go="goals">Все</button></div>${gl.map(goalCard).join('')}</section>`:''}`}
-function afterHome(){const f=opsOf(cur).filter(isExp),n=dim(cur),pe=plan(cur).exp;
+function afterHome(){drawNet();const f=opsOf(cur).filter(isExp),n=dim(cur),pe=plan(cur).exp;
  const daily=Array(n).fill(0);f.forEach(o=>{daily[+o.d.slice(8)-1]+=expV(o)});
  const lastDay=cur===THIS?now.getDate():cur<THIS?n:0;let c=0;const act=daily.map((v,i)=>{c+=v;return i<lastDay?c:null});
  chart($('#fPace'),n,[{name:'Потрачено',vals:act,color:'#8a5cc7',area:true},{name:'План трат',vals:[...Array(n)].map((_,i)=>pe*(i+1)/n),color:'#a99bbd',dash:true}],i=>String(i+1),{tipX:i=>(i+1)+' '+MONS[+cur.slice(5)-1]});
