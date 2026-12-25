@@ -510,7 +510,7 @@ function vHome(){const p=plan(cur),f=fact(cur),pe=p.exp,left=pe-f.exp,ratio=pe>0
   {n:'Копилка на цели',v:jarBal(),c:'#eda54b',i:'star',b:'Положить',q:'jar'},{n:'Вклад',v:S.deposit.balance,c:'#8a5cc7',i:'bank',b:'Открыть',q:'dep',chip:'+'+String(S.deposit.rate).replace('.',',')+'%'}];
  const parts=[{n:'Расходы',c:GC.exp,v:f.exp,p:pe},{n:'Накопления',c:GC.save,v:f.save,p:p.save,s:1},{n:'Копилка',c:GC.jar,v:f.jar,p:p.jar,s:1}];
  const recent=opsOf(cur).slice().sort((a,b)=>b.d.localeCompare(a.d)||(b.ts||0)-(a.ts||0)).slice(0,5);
- return `${netCard()}<section class="hero"><div class="gauge">${gauge(ratio,f.exp)}<div class="mid"><div class="lbl">${left>=0?'Можно ещё потратить':'Перерасход'}</div>
+ return `<section class="hero"><div class="gauge">${gauge(ratio,f.exp)}<div class="mid"><div class="lbl">${left>=0?'Можно ещё потратить':'Перерасход'}</div>
   <div class="big num" data-n="${Math.abs(left)}" style="color:${left>=0?'var(--ink)':'var(--bad)'}">${rub(Math.abs(left))}</div><span class="pill">План трат ${rub(pe)}</span></div></div>
   <div class="lbl" style="margin-top:8px">${perDay||esc(mName(cur))}</div></section>
  ${inbBanner()}
@@ -519,6 +519,7 @@ function vHome(){const p=plan(cur),f=fact(cur),pe=p.exp,left=pe-f.exp,ratio=pe>0
  <button class="btn w" data-xf style="margin:-2px 0 12px">⇄ Перевести между счетами</button>
  <section class="card"><div class="kpis">${kpi('Доход',f.inc,p.inc,GC.inc)}${kpi('Расходы',f.exp,pe,GC.exp,1)}${kpi('Отложено',f.saved,p.save+p.jar,GC.save)}${kpi('Свободно',f.free,f.inc,'#4fa3b5',0,'дохода')}</div></section>
  ${secCard(p,f)}
+ ${netCard()}
  ${planCard(p,f)}
  <section class="card"><div class="head"><h2>Бюджет месяца</h2><button class="link" data-go="set">Изменить план</button></div>
   <div class="donut"><div class="d">${donut(parts,tp)}<div class="c"><span class="lbl">План</span><b class="num">${rub(tp)}</b></div></div>
